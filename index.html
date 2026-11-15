@@ -118,7 +118,9 @@ button:disabled {
 
 <label for="phone">電話番号</label>
 <input id="phone" type="tel" placeholder="電話番号を入力">
-
+<label for="remarks">備考（任意）</label>
+<textarea id="remarks" rows="3" maxlength="300"
+  placeholder="店舗への連絡事項があれば入力してください"></textarea>
 <label for="type">利用区分</label>
 <select id="type">
   <option value="一般">一般</option>
@@ -135,12 +137,14 @@ button:disabled {
   <p class="note">氏名と電話番号は、予約する代表者ご本人の分を入力してください。</p>
 </div>
 
-<label for="plan">会員プラン</label>
-<select id="plan" disabled>
-  <option value="">選択してください</option>
-  <option value="5回プラン">5回プラン</option>
-  <option value="10回プラン">10回プラン</option>
-</select>
+<div id="planField" hidden>
+  <label for="plan">会員プラン</label>
+  <select id="plan" disabled>
+    <option value="">選択してください</option>
+    <option value="5回プラン">5回プラン</option>
+    <option value="10回プラン">10回プラン</option>
+  </select>
+</div>
 
 <button id="send" disabled onclick="sendReservation()">予約を申し込む</button>
 
@@ -175,6 +179,7 @@ async function loadSlots() {
 
   partySizeField.hidden = !isRoundPack;
   planInput.disabled = typeInput.value !== '会員';
+    document.getElementById('planField').hidden = planInput.disabled;
   if (planInput.disabled) {
     planInput.value = '';
   }
@@ -294,6 +299,7 @@ async function sendReservation() {
     time: document.getElementById('time').value,
     name: document.getElementById('name').value.trim(),
     phone: document.getElementById('phone').value.trim(),
+        remarks: document.getElementById('remarks').value.trim(),
     type: document.getElementById('type').value,
         plan: document.getElementById('plan').value,
     partySize: typeInput.value === 'ラウンドパック' ? partySizeInput.value : ''
