@@ -111,7 +111,7 @@ button:disabled {
   <option value="">利用日を選択してください</option>
 </select>
 
-<p class="note">利用時間は60分です。</p>
+<p class="note" id="durationNote">利用時間は60分です。</p>
 
 <label for="name">氏名</label>
 <input id="name" placeholder="氏名を入力">
@@ -121,9 +121,18 @@ button:disabled {
 
 <label for="type">利用区分</label>
 <select id="type">
-  <option value="一般">一般</option>
-  <option value="会員">会員</option>
+  <option value="会員">月会員</option>
+  <option value="ラウンドパック">ラウンドパック</option>
 </select>
+  <div id="partySizeField" hidden>
+  <label for="partySize">代表者を含む人数</label>
+  <select id="partySize">
+    <option value="2">2名（2時間）</option>
+    <option value="3">3名（2時間30分）</option>
+    <option value="4">4名（3時間）</option>
+  </select>
+  <p class="note">氏名と電話番号は、予約する代表者ご本人の分を入力してください。</p>
+</div>
 
 <label for="plan">会員プラン</label>
 <select id="plan" disabled>
@@ -153,44 +162,81 @@ const localToday = new Date(
 
 dateInput.min = localToday;
 
-typeInput.addEventListener('change', function() {
-  planInput.disabled = typeInput.value !== '会員';
+const shopInput = document.getElementById('shop');
+const partySizeInput = document.getElementById('partySize');
+const partySizeField = document.getElementById('partySizeField');
+const durationNote = document.getElementById('durationNote');
+let slotsRequest = 0;
 
-  if (typeInput.value !== '会員') {
+async function loadSlots() {
+  const request = ++slotsRequest;
+  const isRoundPack = typeInput.value === 'ラウンドパック';
+
+  partySizeField.hidden = !isRoundPack;
+  planInput.disabled = typeInput.value !== '会員';
+  if (planInput.disabled) {
     planInput.value = '';
   }
-});
 
-dateInput.addEventListener('change', async function() {
-  timeInput.innerHTML =
-    '<option value="">接続テスト中...</option>';
+  durationNote.textContent = isRoundPack
+    ? '利用時間は' + ({ '2': 120, '3': 150, '4': 180 }[partySizeInput.value]) + '分です。'
+    : '利用時間は60分です。';
+
+  timeInput.disabled = true;
+  timeInput.replaceChildren(new Option('利用日を選択してください', ''));
+
+  if (!dateInput.value) return;
+
+  timeInput.replaceChildren(new Option('空き時間を確認しています…', ''));
+
+  const params = new URLSearchParams({
+    action: 'slots',
+    shop: shopInput.value,
+    date: dateInput.value,
+    type: typeInput.value
+  });
+  if (isRoundPack) {
+    params.set('partySize', partySizeInput.value);
+  }
 
   const url =
-    'https://script.google.com/macros/s/AKfycbwvw4D-oSsd4Xm42Y5_TKOUXqM-pKgV-AIImVCFGadpipOHaRj766uiWkG4dKcLce0-WQ/exec' +
-    '?action=slots' +
-    '&shop=' + encodeURIComponent(document.getElementById('shop').value) +
-    '&date=' + encodeURIComponent(dateInput.value);
+    'https://script.google.com/macros/s/AKfycbwvw4D-oSsd4Xm42Y5_TKOUXqM-pKgV-AIImVCFGadpipOHaRj766uiWkG4dKcLce0-WQ/exec?' +
+    params.toString();
 
   try {
     const response = await fetch(url);
     const result = await response.json();
+    if (request !== slotsRequest) return;
+    if (!response.ok || result.error || !Array.isArray(result.slots)) {
+      throw new Error(result.error || '空き時間を取得できませんでした。');
+    }
 
-    timeInput.innerHTML =
-      '<option value="">時間を選択してください</option>';
-
-    (result.slots || []).forEach(function(slot) {
-      const option = document.createElement('option');
-      option.value = slot;
-      option.textContent = slot;
-      timeInput.appendChild(option);
+    // 反映前のAPIが60分枠を返しても、閉店を超える時刻は表示しない。
+    const duration = isRoundPack ? 60 + Number(partySizeInput.value) * 30 : 60;
+    const slots = result.slots.filter(function(slot) {
+      const [hour, minute] = slot.split(':').map(Number);
+      return hour * 60 + minute + duration <= 21 * 60;
     });
 
+    timeInput.replaceChildren(new Option(
+      slots.length ? '時間を選択してください' : '空き時間がありません',
+      ''
+    ));
+    slots.forEach(function(slot) {
+      timeInput.add(new Option(slot, slot));
+    });
+    timeInput.disabled = slots.length === 0;
   } catch (error) {
-    timeInput.innerHTML =
-      '<option value="">接続できませんでした</option>';
+    if (request !== slotsRequest) return;
+    timeInput.replaceChildren(new Option('空き時間を取得できませんでした', ''));
     console.error(error);
   }
+}
+
+[shopInput, dateInput, typeInput, partySizeInput].forEach(function(input) {
+  input.addEventListener('change', loadSlots);
 });
+loadSlots();
 </script>
 <script>
 async function initLiff() {
@@ -248,7 +294,8 @@ async function sendReservation() {
     name: document.getElementById('name').value.trim(),
     phone: document.getElementById('phone').value.trim(),
     type: document.getElementById('type').value,
-    plan: document.getElementById('plan').value
+        plan: document.getElementById('plan').value,
+    partySize: typeInput.value === 'ラウンドパック' ? partySizeInput.value : ''
   };
 
   if (!data.date || !data.time || !data.name || !data.phone) {
