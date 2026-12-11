@@ -172,8 +172,10 @@ tbody th {
 
   <label for="type">利用区分</label>
   <select id="type">
-    <option value="一般">一般</option>
-    <option value="会員">月会員</option>
+    <option value="一般">一般（60分）</option>
+    <option value="初回体験">初回体験（60分）</option>
+    <option value="回数券5回">回数券5回</option>
+    <option value="回数券10回">回数券10回</option>
     <option value="ラウンドパック">ラウンドパック</option>
   </select>
 
@@ -187,15 +189,7 @@ tbody th {
     <p class="note">氏名と電話番号は、代表者ご本人の分を入力してください。</p>
   </div>
 
-  <div id="planField" hidden>
-    <label for="plan">会員プラン</label>
-    <select id="plan" disabled>
-      <option value="">選択してください</option>
-      <option value="5回プラン">5回プラン</option>
-      <option value="10回プラン">10回プラン</option>
-    </select>
-  </div>
-
+  <p class="note" id="ticketNote" hidden>回数券は、登録時のお名前と電話番号でご予約ください。</p>
   <label for="shop">店舗</label>
   <select id="shop">
     <option value="十和田店">十和田店</option>
@@ -298,7 +292,6 @@ function updateControls() {
   ['type', 'shop', 'partySize'].forEach(id => {
     $(id).disabled = submitting;
   });
-  $('plan').disabled = submitting || $('type').value !== '会員';
   $('prevWeek').disabled = submitting || firstDay <= todayInJapan();
   $('nextWeek').disabled = submitting;
   $('today').disabled = submitting;
@@ -417,8 +410,7 @@ async function loadCalendar() {
   const days = Array.from({ length: 7 }, (_, index) => addDays(firstDay, index));
 
   $('partySizeField').hidden = filters.type !== 'ラウンドパック';
-  $('planField').hidden = filters.type !== '会員';
-  if (filters.type !== '会員') $('plan').value = '';
+  $('ticketNote').hidden = !filters.type.startsWith('回数券');
   $('durationNote').textContent = '利用時間は' + duration + '分です。';
   $('weekLabel').textContent = shortDate(days[0]) + '〜' + shortDate(days[6]);
   $('calendarStatus').textContent = '空き枠を確認しています…';
@@ -504,17 +496,11 @@ async function sendReservation() {
     phone: $('phone').value.trim(),
     remarks: $('remarks').value.trim(),
     type,
-    plan: $('plan').value,
     partySize: type === 'ラウンドパック' ? $('partySize').value : ''
   };
 
   if (!data.name || !data.phone) {
     $('message').textContent = '氏名と電話番号を入力してください。';
-    return;
-  }
-  if (type === '会員' && !data.plan) {
-    $('message').textContent = '会員プランを選択してください。';
-    $('plan').focus();
     return;
   }
 
