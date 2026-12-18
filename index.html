@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GOLFREND 予約</title>
+<title>GOLFREND 三沢店 予約</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
 * { box-sizing: border-box; }
@@ -168,7 +168,7 @@ tbody th {
 <body>
 <main>
   <h1>GOLFREND</h1>
-  <p class="subtitle">SIMULATION GOLF</p>
+  <p class="subtitle">三沢店</p>
 
   <label for="type">利用区分</label>
   <select id="type">
@@ -190,10 +190,6 @@ tbody th {
   </div>
 
   <p class="note" id="ticketNote" hidden>回数券は、登録時のお名前と電話番号でご予約ください。</p>
-  <label for="shop">店舗</label>
-  <select id="shop">
-    <option value="三沢店">三沢店</option>
-  </select>
 
   <h2 id="calendarTitle">利用日・開始時間</h2>
   <div class="week-nav">
@@ -231,6 +227,7 @@ tbody th {
 
 <script>
 const apiUrl = 'https://script.google.com/macros/s/AKfycbwvw4D-oSsd4Xm42Y5_TKOUXqM-pKgV-AIImVCFGadpipOHaRj766uiWkG4dKcLce0-WQ/exec';
+const bookingShop = '三沢店';
 const liffId = '2012432284-iEd06CLr';
 const $ = id => document.getElementById(id);
 
@@ -288,7 +285,7 @@ let lineIdToken = '';
 let submitting = false;
 
 function updateControls() {
-  ['type', 'shop', 'partySize'].forEach(id => {
+  ['type', 'partySize'].forEach(id => {
     $(id).disabled = submitting;
   });
   $('prevWeek').disabled = submitting || firstDay <= todayInJapan();
@@ -376,7 +373,7 @@ function renderCalendar(days, availability, duration) {
 async function fetchDay(day, filters, signal) {
   const params = new URLSearchParams({
     action: 'slots',
-    shop: filters.shop,
+    shop: bookingShop,
     date: day,
     type: filters.type
   });
@@ -401,7 +398,6 @@ async function loadCalendar() {
   slotsController = controller;
 
   const filters = {
-    shop: $('shop').value,
     type: $('type').value,
     partySize: $('partySize').value
   };
@@ -460,7 +456,7 @@ $('today').addEventListener('click', () => {
   firstDay = todayInJapan();
   loadCalendar();
 });
-['type', 'shop', 'partySize'].forEach(id => {
+['type', 'partySize'].forEach(id => {
   $(id).addEventListener('change', loadCalendar);
 });
 
@@ -488,7 +484,7 @@ async function sendReservation() {
   const data = {
     action: 'reserve',
     idToken: lineIdToken,
-    shop: $('shop').value,
+    shop: bookingShop,
     date: selected.day,
     time: clockTime(selected.start),
     name: $('name').value.trim(),
